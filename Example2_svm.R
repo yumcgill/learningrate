@@ -89,6 +89,7 @@ covers <- function(draws_theta, truth) {
 }
 
 ## Inferential target
+target   <- "hinge"  
 if (target == "hinge") {
   set.seed(1)
   big <- simulate(2e5)
@@ -144,15 +145,12 @@ eta0     <- 1
 n_iter   <- 10000        
 burn     <- 2000
 n_cores  <- 8
-target   <- "hinge"      
 
 jobs <- expand.grid(rep = 1:reps, n = ns)
 res <- mclapply(seq_len(nrow(jobs)),
                 function(j) one_dataset(jobs$n[j], 1e4 * jobs$n[j] + jobs$rep[j]),
                 mc.cores = n_cores)
 res <- as.data.frame(do.call(rbind, res))
-write.csv(res, "example2_results.csv", row.names = FALSE)
-
 
 res_tab <- do.call(rbind, lapply(ns, function(n) {
   r <- res[res$n == n, ]
