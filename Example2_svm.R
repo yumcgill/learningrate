@@ -88,6 +88,34 @@ covers <- function(draws_theta, truth) {
   c(joint = unname(joint), beta0 = unname(marg[1]), beta1 = unname(marg[2]))
 }
 
+### GPC run for hinge loss 
+gpc_eta <- function(y, X, th_hat, nV) {
+  n <- length(y)
+  alpha <- 0.05
+  boot_idx <- replicate(B_gpc, sample.int(n, n, replace = TRUE))
+  th_boot  <- t(apply(boot_idx, 2, function(id) hinge_fit(y[id], X[id, ])))
+  b1_hat   <- -th_hat[2] / th_hat[3]           # boundary slope from the observed data
+  
+  eta <- gpc_w0; t <- 1
+  repeat {
+    prop_cov <- solve(eta * nV)                
+    cover <- vapply(seq_len(B_gpc), function(b) {
+      id <- boot_idx[, b]
+      dr <- rwm(function(th) -eta * hinge_sum(th, y[id], X[id, ]),
+                th_boot[b, ], prop_cov, M_gpc + 100)[-(1:100), ]
+      b1 <- -dr[, 2] / dr[, 3]                  
+      q  <- quantile(b1, c(alpha / 2, 1 - alpha / 2))
+      q[1] < b1_hat && b1_hat < q[2]           
+    }, logical(1))
+    diff <- mean(cover) - (1 - alpha)
+    if ((abs(diff) <= eps_gpc && diff >= 0) || t > max_t_gpc) break
+    t <- t + 1
+    eta <- max(eta + (1 + t)^(-0.51) * diff, 0.1)
+  }
+  c(eta = eta, iterations = t, diff = diff)
+}
+
+
 ## Inferential target
 target   <- "hinge"  
 if (target == "hinge") {
@@ -131,11 +159,20 @@ one_dataset <- function(n, seed) {
   eta2 <- exp(-(logdet(Sigma_hat) + logdet(nV)) / p)
   draws2 <- sample_post(function(th) {-eta2 * hinge_sum(th, y, X)}, th_hat, cov0)
   t_alg2 <- proc.time()[["elapsed"]] - t2
-
-  c(n = n, eta1 = eta1, eta2 = eta2,
+  
+  
+  # GPC
+  t3 <- proc.time()[["elapsed"]]
+  g <- gpc_eta(y, X, th_hat, nV)
+  draws_gpc <- sample_post(function(th) -g[["eta"]] * hinge_sum(th, y, X), th_hat, cov0)
+  t_gpc <- proc.time()[["elapsed"]] - t3
+  cov_gpc <- covers(draws_gpc, truth)
+  
+  
+  c(n = n, eta1 = eta1, eta2 = eta2, eta_gpc = g[["eta"]], gpc_iter = g[["iterations"]],
     alg1 = covers(draws1, truth), alg2 = covers(draws2, truth),
-    betel = covers(draws_B, truth),
-    t_alg1 = t_alg1, t_alg2 = t_alg2, t_betel = t_betel)
+    betel = covers(draws_B, truth), gpc = cov_gpc,
+    t_alg1 = t_alg1, t_alg2 = t_alg2, t_betel = t_betel, t_gpc = t_gpc)
 }
 
 ## Implementation
@@ -146,18 +183,30 @@ n_iter   <- 10000
 burn     <- 2000
 n_cores  <- 8
 
+## GPC settings (as in the GPC package)
+B_gpc      <- 200        # bootstrap samples
+M_gpc      <- 2000       # posterior draws per bootstrap sample
+gpc_w0     <- 0.5        # starting learning rate
+eps_gpc    <- 0.01       # tolerance on coverage
+max_t_gpc  <- 16         # maximum number of updates
+
+
 jobs <- expand.grid(rep = 1:reps, n = ns)
 res <- mclapply(seq_len(nrow(jobs)),
-                function(j) one_dataset(jobs$n[j], 1e4 * jobs$n[j] + jobs$rep[j]),
+                function(j) one_dataset(jobs$n[j], 10000 * jobs$n[j] + jobs$rep[j]),
                 mc.cores = n_cores)
 res <- as.data.frame(do.call(rbind, res))
-
+cols <- function(m) paste0(m, c(".joint", ".beta0", ".beta1"))
 res_tab <- do.call(rbind, lapply(ns, function(n) {
   r <- res[res$n == n, ]
   data.frame(n = n, parameter = c("(beta0, beta1)", "beta0", "beta1"),
-             alg1 = 100 * colMeans(r[, c("alg1.joint", "alg1.beta0", "alg1.beta1")]),
-             alg2 = 100 * colMeans(r[, c("alg2.joint", "alg2.beta0", "alg2.beta1")]),
-             betel = 100 * colMeans(r[, c("betel.joint", "betel.beta0", "betel.beta1")]),
+             alg1  = 100 * colMeans(r[, cols("alg1")]),
+             alg2  = 100 * colMeans(r[, cols("alg2")]),
+             betel = 100 * colMeans(r[, cols("betel")]),
+             gpc   = 100 * colMeans(r[, cols("gpc")], na.rm = TRUE),
              row.names = NULL)
 }))
 print(res_tab)
+
+print(aggregate(cbind(eta1, eta2, eta_gpc, t_gpc,  t_alg1 + t_betel, t_alg2 + t_betel) ~ n, data = res, FUN = mean))
+
