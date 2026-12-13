@@ -154,7 +154,7 @@ one_dataset <- function(n, seed) {
   draws1 <- sample_post(function(th) {-eta1 * hinge_sum(th, y, X)}, th_hat, cov0)
   t_alg1 <- proc.time()[["elapsed"]] - t1
 
-  # Algorithm 2
+  # Algorithm 2 with BETEL
   t2 <- proc.time()[["elapsed"]]
   eta2 <- exp(-(logdet(Sigma_hat) + logdet(nV)) / p)
   draws2 <- sample_post(function(th) {-eta2 * hinge_sum(th, y, X)}, th_hat, cov0)
@@ -168,16 +168,25 @@ one_dataset <- function(n, seed) {
   t_gpc <- proc.time()[["elapsed"]] - t3
   cov_gpc <- covers(draws_gpc, truth)
   
+  # Algorithm 2 with the sandwich reference
+  t4 <- proc.time()[["elapsed"]]
+  nW <- crossprod(X * (y * (m < 1)))            # scores of the hinge loss at th_hat
+  eta2s <- exp((logdet(nV) - logdet(nW)) / p)
+  draws2s <- sample_post(function(th) -eta2s * hinge_sum(th, y, X), th_hat, cov0)
+  t_alg2s <- proc.time()[["elapsed"]] - t4
   
-  c(n = n, eta1 = eta1, eta2 = eta2, eta_gpc = g[["eta"]], gpc_iter = g[["iterations"]],
+  c(n = n, eta1 = eta1, eta2 = eta2, eta2s = eta2s,
+    eta_gpc = g[["eta"]], gpc_iter = g[["iterations"]],
     alg1 = covers(draws1, truth), alg2 = covers(draws2, truth),
+    alg2s = covers(draws2s, truth),
     betel = covers(draws_B, truth), gpc = cov_gpc,
-    t_alg1 = t_alg1, t_alg2 = t_alg2, t_betel = t_betel, t_gpc = t_gpc)
+    t_alg1 = t_alg1, t_alg2 = t_alg2, t_alg2s = t_alg2s,
+    t_betel = t_betel, t_gpc = t_gpc)
 }
 
 ## Implementation
-ns       <- c(200, 400, 500)
-reps     <- 1000
+ns       <- c(200,500,1000)
+reps     <- 500   
 eta0     <- 1           
 n_iter   <- 10000        
 burn     <- 2000
@@ -202,11 +211,14 @@ res_tab <- do.call(rbind, lapply(ns, function(n) {
   data.frame(n = n, parameter = c("(beta0, beta1)", "beta0", "beta1"),
              alg1  = 100 * colMeans(r[, cols("alg1")]),
              alg2  = 100 * colMeans(r[, cols("alg2")]),
+             alg2s = 100 * colMeans(r[, cols("alg2s")]),
              betel = 100 * colMeans(r[, cols("betel")]),
              gpc   = 100 * colMeans(r[, cols("gpc")], na.rm = TRUE),
              row.names = NULL)
 }))
 print(res_tab)
 
-print(aggregate(cbind(eta1, eta2, eta_gpc, t_gpc,  t_alg1 + t_betel, t_alg2 + t_betel) ~ n, data = res, FUN = mean))
+print(aggregate(cbind(eta1, eta2, eta2s, eta_gpc) ~ n, data = res, FUN = mean))
+print(aggregate(cbind(alg1 = t_alg1 + t_betel, alg2 = t_alg2 + t_betel,
+                      alg2s = t_alg2s, gpc = t_gpc) ~ n, data = res, FUN = mean))
 
