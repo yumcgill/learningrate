@@ -1,9 +1,6 @@
 # Learning rate selection for generalized Bayesian posteriors by covariance matching
 
-Code to reproduce the simulations in
-
-Luo, Y. & Cacicedo Germano, E. ["Learning rate selection for generalized Bayesian posteriors by covariance matching."](https://arxiv.org/abs/2612.21191). 
-
+Code for simulation example in Luo, Y. & Cacicedo Germano, E. ["Learning rate selection for generalized Bayesian posteriors by covariance matching"](https://arxiv.org/abs/2612.21191). 
 
 The method chooses the learning rate $\eta$ of a generalized Bayesian (Gibbs) posterior by matching its covariance to a reference covariance, either the sandwich covariance of the risk minimizer or the posterior covariance from Bayesian exponentially tilted empirical likelihood (BETEL). The optimal learning rate has the closed form
 
