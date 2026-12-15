@@ -2,14 +2,7 @@
 
 Code for simulation example in Luo, Y. & Cacicedo Germano, E. ["Learning rate selection for generalized Bayesian posteriors by covariance matching"](https://arxiv.org/abs/2612.21191). 
 
-The method chooses the learning rate $\eta$ of a generalized Bayesian (Gibbs) posterior by matching its covariance to a reference covariance, either the sandwich covariance of the risk minimizer or the posterior covariance from Bayesian exponentially tilted empirical likelihood (BETEL). The optimal learning rate has the closed form
-
-$$\eta^* = \{\det \Sigma \, \det(n V_\theta)\}^{-1/d_\theta},$$
-
-where $\Sigma$ is the reference covariance and $V_\theta$ the Hessian of the risk. Two algorithms estimate it:
-
-- **Algorithm 1** recovers $V_\theta$ from a pilot run of the generalized posterior at $\eta^{(0)}$ and rescales: $\hat\eta^* = \eta^{(0)} \{\det \hat\Sigma_G(\eta^{(0)}) / \det \hat\Sigma\}^{1/d_\theta}$.
-- **Algorithm 2** uses a kernel estimate $\hat V_\theta$ directly. With the sandwich reference this gives $\hat\eta^* = (\det \hat V_\theta / \det \hat W_\theta)^{1/d_\theta}$, with no posterior computation before the final run.
+The method chooses the learning rate $\eta$ of a generalized Bayesian (Gibbs) posterior by matching its covariance to a reference covariance, either the sandwich covariance of the risk minimizer or the posterior covariance from Bayesian exponentially tilted empirical likelihood (BETEL).
 
 ## Files
 
